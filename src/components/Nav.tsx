@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, Suspense } from 'react'
 import type { FormEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -41,7 +41,7 @@ export type NavProps = {
  * @param props Propriedades de controle e callbacks de busca.
  * @returns Cabeçalho global do site.
  */
-export default function Nav({
+function NavConteudo({
   onSearch,
   valorBusca = '',
   modoInicial = 'nativa',
@@ -571,5 +571,13 @@ export default function Nav({
       {/* Linha Divisória Marrom integrada no Nav */}
       <div className="h-[5px] w-full" style={{ background: tema.divisor }} />
     </header>
+  )
+}
+
+export default function Nav(props: NavProps) {
+  return (
+    <Suspense fallback={<header className="h-16 sm:h-20 w-full shrink-0 bg-bp-nav" />}>
+      <NavConteudo {...props} />
+    </Suspense>
   )
 }
