@@ -12,7 +12,7 @@ import { BoltIcon, TagIcon } from '../components/Icons'
 import type { Game } from '../mocks/games'
 import { useIdioma } from '../components/contexts/IdiomaContext'
 
-const OFERTAS_NA_HOME = 8
+const OFERTAS_NA_HOME = 10
 
 type JogoApi = {
   id: number
@@ -119,7 +119,7 @@ export default function HomePage() {
     <div className="flex min-h-screen flex-col bg-bp-bg">
       {/* Topo Fixo com a linha marrom integrada no Nav */}
       <header className="sticky top-0 z-50 w-full shrink-0">
-        <Nav logado />
+        <Nav />
       </header>
 
       {/* Conteúdo Principal */}
@@ -207,7 +207,7 @@ export default function HomePage() {
               {t.home.nenhumaOferta}
             </p>
           ) : (
-            <div className="grid auto-rows-fr grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 justify-center gap-2 sm:gap-3 p-1.5 sm:p-2.5">
+            <div className="grid auto-rows-fr grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 justify-center gap-2.5 p-1.5 sm:p-2.5">
               {ofertas.map((j) => (
                 <Link
                   key={j.id}

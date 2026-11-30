@@ -2,7 +2,7 @@ services:
   web:
     build: .
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       # necessário para o hot reload funcionar com o código montado no container
       - WATCHPACK_POLLING=true

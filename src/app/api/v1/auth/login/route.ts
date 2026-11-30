@@ -46,6 +46,13 @@ export async function POST(request: Request) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password: senha });
 
   if (error) {
+    const msg = error.message?.toLowerCase() ?? "";
+    if (error.code === "email_not_confirmed" || msg.includes("email not confirmed")) {
+      return NextResponse.json(
+        { error: "Seu e-mail ainda não foi confirmado. Verifique sua caixa de entrada ou reenvie o link." },
+        { status: 403 }
+      );
+    }
     return NextResponse.json(ERRO_CREDENCIAIS, { status: 401 });
   }
 

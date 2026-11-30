@@ -14,7 +14,7 @@ export default function PoliticaDePrivacidadePage() {
   return (
     <div className="flex min-h-screen flex-col bg-bp-bg">
       <header className="sticky top-0 z-50 w-full shrink-0">
-        <Nav logado />
+        <Nav />
       </header>
 
       <main className="flex-1 px-4 py-8 sm:px-8 sm:py-12 lg:px-16 max-w-4xl mx-auto w-full">

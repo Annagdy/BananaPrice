@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { obterOriginPublico } from '@/lib/util.ts'
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request })
@@ -29,10 +30,11 @@ export async function proxy(request: NextRequest) {
   }
 
   const pathname = request.nextUrl.pathname
+  const originPublico = obterOriginPublico(request)
 
   // 1. Se NÃO está autenticado e tenta aceder a /completar-cadastro, manda para o login
   if (!user && pathname === '/completar-cadastro') {
-    return NextResponse.redirect(new URL('/login', request.url))
+    return NextResponse.redirect(new URL('/login', originPublico))
   }
 
   if (user) {
@@ -48,12 +50,12 @@ export async function proxy(request: NextRequest) {
 
     // 2. Se o cadastro está incompleto e NÃO está na página /completar-cadastro, redireciona
     if (cadastroIncompleto && pathname !== '/completar-cadastro') {
-      return NextResponse.redirect(new URL('/completar-cadastro', request.url))
+      return NextResponse.redirect(new URL('/completar-cadastro', originPublico))
     }
 
     // 3. Se o cadastro já ESTÁ completo, impede de aceder a /completar-cadastro, /login e /cadastro
     if (!cadastroIncompleto && (pathname === '/login' || pathname === '/cadastro' || pathname === '/completar-cadastro')) {
-      return NextResponse.redirect(new URL('/conta', request.url))
+      return NextResponse.redirect(new URL('/conta', originPublico))
     }
   }
 

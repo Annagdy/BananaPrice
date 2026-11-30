@@ -375,7 +375,7 @@ export async function buscarInfoBasica(itadId: string): Promise<{ capa: string |
  */
 export function urlCapaItad(
     itadId: string,
-    tamanho: "banner145" | "banner300" | "banner400" | "banner600" | "boxart" = "banner300"
+    tamanho: "banner145" | "banner300" | "banner400" | "banner600" | "boxart" = "banner400"
 ): string {
     return `https://assets.isthereanydeal.com/${itadId}/${tamanho}.jpg`;
 }

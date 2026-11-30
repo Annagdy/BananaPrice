@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase.ts/server";
 import { supabase as supabaseAdmin } from "@/lib/supabase.ts";
 import { validarLoginSteam, importarWishlistSteam } from "@/lib/steam.ts";
+import { obterOriginPublico } from "@/lib/util.ts";
 
 /**
  * Callback de autenticação OpenID da Steam (GET /api/v1/auth/steam/callback - RF04, RF05).
@@ -22,12 +23,12 @@ import { validarLoginSteam, importarWishlistSteam } from "@/lib/steam.ts";
  *   | Redirect to the home page, the complete-registration page or an error.
  */
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? origin;
+  const { searchParams } = new URL(request.url);
+  const site = obterOriginPublico(request);
 
   const falhou = (motivo: string, detalhe?: unknown) => {
     console.error("[steam callback] falhou em:", motivo, detalhe ?? "");
-    return NextResponse.redirect(new URL("/login?erro=steam", origin));
+    return NextResponse.redirect(new URL("/login?erro=steam", site));
   };
 
   // 1) Valida a resposta da Steam e extrai o SteamID64
@@ -65,7 +66,7 @@ export async function GET(request: Request) {
     if (!usuarioLogado) return falhou("usuario do logado não encontrado");
 
     if (conta && conta.id_usuario !== usuarioLogado.id_usuario) {
-      return NextResponse.redirect(new URL("/conta?erro=steam_em_uso", origin));
+      return NextResponse.redirect(new URL("/conta?erro=steam_em_uso", site));
     }
 
     if (!conta) {
@@ -77,7 +78,7 @@ export async function GET(request: Request) {
     }
 
     await importar(usuarioLogado.id_usuario);
-    return NextResponse.redirect(new URL("/conta", origin));
+    return NextResponse.redirect(new URL("/conta", site));
   }
 
   // CASO 1 ou 3: Não está logado
@@ -152,8 +153,8 @@ export async function GET(request: Request) {
   const cadastroIncompleto = usuarioSessao?.user_metadata?.cadastro_completo !== true;
 
   if (ehEmailFakeSteam || cadastroIncompleto) {
-    return NextResponse.redirect(new URL("/completar-cadastro", origin));
+    return NextResponse.redirect(new URL("/completar-cadastro", site));
   }
 
-  return NextResponse.redirect(new URL("/conta", origin));
+  return NextResponse.redirect(new URL("/conta", site));
 }

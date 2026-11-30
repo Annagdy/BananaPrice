@@ -49,6 +49,10 @@ export default function CadastroPage() {
   const [msg, setMsg] = useState<string | null>(null)
   const [erroGeral, setErroGeral] = useState<string | null>(null)
   const [carregando, setCarregando] = useState(false)
+  const [emailCadastrado, setEmailCadastrado] = useState<string | null>(null)
+  const [reenviando, setReenviando] = useState(false)
+  const [avisoReenvio, setAvisoReenvio] = useState<string | null>(null)
+  const [erroReenvio, setErroReenvio] = useState<string | null>(null)
 
   const set = (k: keyof Form) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const valor = e.target.value
@@ -86,6 +90,7 @@ export default function CadastroPage() {
       }
 
       if (json?.needsEmailConfirmation) {
+        setEmailCadastrado(f.email.trim().toLowerCase())
         setMsg('Conta criada! Verifique seu e-mail para confirmar.')
       } else {
         router.push('/conta')
@@ -96,6 +101,82 @@ export default function CadastroPage() {
     } finally {
       setCarregando(false)
     }
+  }
+
+  const reenviarEmail = async () => {
+    if (!emailCadastrado || reenviando) return
+    setReenviando(true)
+    setAvisoReenvio(null)
+    setErroReenvio(null)
+
+    try {
+      const res = await fetch('/api/v1/auth/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailCadastrado }),
+      })
+      const json = await res.json().catch(() => null)
+      if (!res.ok) {
+        setErroReenvio(json?.error ?? 'Não foi possível reenviar o e-mail.')
+        return
+      }
+      setAvisoReenvio('E-mail de confirmação reenviado! Verifique sua caixa de entrada.')
+    } catch {
+      setErroReenvio('Falha de conexão ao reenviar o e-mail.')
+    } finally {
+      setReenviando(false)
+    }
+  }
+
+  if (emailCadastrado) {
+    return (
+      <AuthShell>
+        <div className="flex flex-col items-center gap-2 text-center">
+          <span className="mb-1 grid size-12 place-items-center rounded-full bg-bp-input text-bp-primary">
+            <AtIcon />
+          </span>
+          <h1 className="font-head text-2xl font-bold leading-8 tracking-[-.6px] text-bp-text">
+            Confirme seu e-mail
+          </h1>
+          <p className="text-sm leading-6 text-bp-muted">
+            Enviamos um link de confirmação para{' '}
+            <strong className="break-all text-bp-text">{emailCadastrado}</strong>.
+          </p>
+          <p className="text-xs leading-5 text-bp-muted/80">
+            Abra o link no seu e-mail para ativar sua conta. Se não encontrar, confira a caixa de spam ou lixo eletrônico.
+          </p>
+        </div>
+
+        {avisoReenvio && (
+          <p role="status" className="rounded-xl border border-bp-primary/30 bg-bp-primary/10 px-3 py-2 text-center text-xs text-bp-primary">
+            {avisoReenvio}
+          </p>
+        )}
+        {erroReenvio && (
+          <p role="alert" className="rounded-xl border border-[#ff8a8e]/30 bg-[#ff8a8e]/10 px-3 py-2 text-center text-xs text-[#ff8a8e]">
+            {erroReenvio}
+          </p>
+        )}
+
+        <div className="flex flex-col gap-3 pt-2">
+          <button
+            type="button"
+            onClick={reenviarEmail}
+            disabled={reenviando}
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-bp-muted/40 bg-bp-input px-4 py-2.5 font-head text-sm font-bold text-bp-text transition hover:border-bp-primary hover:text-bp-primary disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {reenviando ? 'Reenviando...' : 'Reenviar e-mail'}
+          </button>
+
+          <Link
+            href="/login"
+            className="flex w-full items-center justify-center gap-1 rounded-full bg-bp-primary px-4 py-2.5 font-head text-base font-bold text-bp-on-primary shadow-md transition hover:brightness-105"
+          >
+            Ir para o login <ArrowRight />
+          </Link>
+        </div>
+      </AuthShell>
+    )
   }
 
   return (
@@ -218,6 +299,17 @@ export default function CadastroPage() {
             <span>{ta.alertasOfertas}</span>
           </label>
         </div>
+
+        {erroGeral && (
+          <p role="alert" className="rounded-xl border border-[#ff8a8e]/30 bg-[#ff8a8e]/10 px-3 py-2 text-center text-xs text-[#ff8a8e]">
+            {erroGeral}
+          </p>
+        )}
+        {msg && (
+          <p role="status" className="rounded-xl border border-bp-primary/30 bg-bp-primary/10 px-3 py-2 text-center text-xs text-bp-primary">
+            {msg}
+          </p>
+        )}
 
         <button
           type="submit"

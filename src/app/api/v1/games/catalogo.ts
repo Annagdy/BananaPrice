@@ -97,17 +97,21 @@ export async function listarCatalogo(request: Request) {
   const incluirHardware = searchParams.get("hardware") === "1";
 
   const de = (pagina - 1) * limite;
-  const { data, error, count } = await consulta.order("titulo").range(de, de + limite - 1);
+  // Quando hardware está oculto, busca uma folga para compensar itens removidos após a consulta e evitar buracos no grid
+  const margem = incluirHardware ? 0 : 8;
+  const { data, error, count } = await consulta.order("titulo").range(de, de + limite - 1 + margem);
 
   if (error) {
     console.error("[games catalogo]:", error);
     return NextResponse.json({ error: "Não foi possível buscar os jogos." }, { status: 500 });
   }
 
-  const linhasValidas = ((data ?? []) as unknown as any[]).filter((j) => {
-    if (incluirHardware) return true;
-    return !ehConsoleOuGiftCard(j.titulo);
-  });
+  const linhasValidas = ((data ?? []) as unknown as any[])
+    .filter((j) => {
+      if (incluirHardware) return true;
+      return !ehConsoleOuGiftCard(j.titulo);
+    })
+    .slice(0, limite);
 
   const jogos = linhasValidas.map((j) => {
     const melhor = (j.preco_jogo ?? [])

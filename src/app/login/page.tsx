@@ -123,6 +123,11 @@ export default function LoginPage() {
         >
           {carregando ? ta.entrando : <>{ta.entrarNaConta} <ArrowRight /></>}
         </button>
+        {erro && (
+          <p role="alert" className="rounded-xl border border-[#ff8a8e]/30 bg-[#ff8a8e]/10 px-3 py-2 text-center text-xs text-[#ff8a8e]">
+            {erro}
+          </p>
+        )}
         <Link
           href="/"
           className="flex items-center justify-center gap-1 px-4 py-2 text-xs tracking-[.36px] text-bp-muted"

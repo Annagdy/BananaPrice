@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Search, Bot, History, X, Menu, Globe } from 'lucide-react'
+import { Search, Bot, History, X, Menu, Dices } from 'lucide-react'
 import { logo } from './assets'
 import { SearchIcon, UserPlusIcon, HeartIcon, UserIcon, BellIcon } from './Icons'
 import { createClient } from '@/lib/supabase.ts/client'
@@ -60,6 +60,7 @@ export default function Nav({
   const [menuAberto, setMenuAberto] = useState(false)
   const [menuMobileAberto, setMenuMobileAberto] = useState(false)
   const [buscaMobileAberta, setBuscaMobileAberta] = useState(false)
+  const [sorteando, setSorteando] = useState(false)
   const containerBuscaRef = useRef<HTMLDivElement>(null)
   const menuGavetaRef = useRef<HTMLDivElement>(null)
 
@@ -136,19 +137,24 @@ export default function Nav({
   }, [searchParams])
 
   useEffect(() => {
-    setEstaLogado(logado)
-  }, [logado])
-
-  useEffect(() => {
-    if (!estaLogado) return
-
     const supabase = createClient()
-    async function carregarNotificacoesNaoLidas() {
+    let ativo = true
+
+    async function sincronizarSessao() {
       try {
         const {
           data: { user },
         } = await supabase.auth.getUser()
-        if (!user) return
+
+        if (!ativo) return
+
+        if (!user) {
+          setEstaLogado(false)
+          setNaoLidas(0)
+          return
+        }
+
+        setEstaLogado(true)
 
         const { count } = await supabase
           .from('notificacoes')
@@ -156,14 +162,30 @@ export default function Nav({
           .eq('usuario_id', user.id)
           .eq('lida', false)
 
-        if (count !== null) setNaoLidas(count)
+        if (ativo && count !== null) setNaoLidas(count)
       } catch {
-        // Ignora erro se tabela não existir
+        if (ativo && !logado) setEstaLogado(false)
       }
     }
 
-    carregarNotificacoesNaoLidas()
-  }, [estaLogado])
+    sincronizarSessao()
+
+    const authListener = supabase?.auth?.onAuthStateChange?.((_event, session) => {
+      if (!ativo) return
+      const autenticado = Boolean(session?.user)
+      setEstaLogado(autenticado)
+      if (!autenticado) {
+        setNaoLidas(0)
+      } else {
+        sincronizarSessao()
+      }
+    })
+
+    return () => {
+      ativo = false
+      authListener?.data?.subscription?.unsubscribe?.()
+    }
+  }, [logado])
 
   const dispararBusca = (termo: string, modoAtual: ModoBusca) => {
     salvarNoHistorico(termo)
@@ -198,6 +220,24 @@ export default function Nav({
     }
   }
 
+  const surpreendaMe = async () => {
+    if (sorteando) return
+    setSorteando(true)
+    setMenuAberto(false)
+    setBuscaMobileAberta(false)
+    try {
+      const res = await fetch('/api/v1/games/random', { cache: 'no-store' })
+      const json = await res.json().catch(() => null)
+      if (res.ok && json?.id) {
+        router.push(`/jogos/${json.id}`)
+      }
+    } catch {
+      // silencioso
+    } finally {
+      setSorteando(false)
+    }
+  }
+
   return (
     <header className="w-full shrink-0 bg-bp-nav">
       <nav className="flex h-16 sm:h-20 items-center justify-between gap-3 px-3.5 sm:px-5 sm:gap-6">
@@ -217,18 +257,41 @@ export default function Nav({
           />
         </Link>
 
-        {/* Botões de Ação Mobile (Lupa para abrir busca + Seletor de Idioma + Menu de 3 linhas) */}
+        {/* Botões de Ação Mobile (Seletor de Idioma + Lupa para abrir busca + Menu de 3 linhas) */}
         <div className="flex items-center gap-1.5 sm:hidden">
-          {/* Seletor de Idioma Mobile */}
-          <button
-            type="button"
-            onClick={() => mudarIdioma(idioma === 'pt-BR' ? 'en-US' : 'pt-BR')}
-            title={idioma === 'pt-BR' ? 'Switch to English (USA)' : 'Mudar para Português (Brasil)'}
-            aria-label="Alternar Idioma"
-            className="inline-flex size-9 items-center justify-center rounded-[9px] border border-bp-muted/30 bg-bp-nav/90 text-xs font-bold text-bp-primary shadow-sm transition active:scale-95"
+          {/* Seletor de Idioma Mobile (destaca o idioma selecionado) */}
+          <div
+            role="group"
+            aria-label="Selecionar idioma"
+            className="flex h-9 items-center rounded-[9px] border border-bp-muted/30 bg-bp-nav p-0.5"
           >
-            {idioma === 'pt-BR' ? '🇺🇸 EN' : '🇧🇷 PT'}
-          </button>
+            <button
+              type="button"
+              onClick={() => mudarIdioma('pt-BR')}
+              aria-pressed={idioma === 'pt-BR'}
+              title="Português (Brasil)"
+              className={`flex h-full items-center gap-0.5 rounded-[7px] px-1.5 text-[11px] font-bold transition-all ${
+                idioma === 'pt-BR'
+                  ? 'bg-bp-primary text-bp-neutral shadow-sm'
+                  : 'text-bp-muted hover:text-bp-primary'
+              }`}
+            >
+              🇧🇷 PT
+            </button>
+            <button
+              type="button"
+              onClick={() => mudarIdioma('en-US')}
+              aria-pressed={idioma === 'en-US'}
+              title="English (USA)"
+              className={`flex h-full items-center gap-0.5 rounded-[7px] px-1.5 text-[11px] font-bold transition-all ${
+                idioma === 'en-US'
+                  ? 'bg-bp-primary text-bp-neutral shadow-sm'
+                  : 'text-bp-muted hover:text-bp-primary'
+              }`}
+            >
+              🇺🇸 EN
+            </button>
+          </div>
 
           {/* Botão da Lupa no Mobile */}
           <button
@@ -339,31 +402,45 @@ export default function Nav({
             )}
           </div>
 
-          {/* Seletor do Modo de Pesquisa (Nativa / IA) */}
-          <div className="flex h-[42px] sm:h-[46px] shrink-0 items-center rounded-[11px] sm:rounded-[13px] border border-bp-muted/30 bg-bp-nav/80 p-0.5 sm:p-1 ml-2 sm:ml-0">
+          {/* Seletor do Modo de Pesquisa (Nativa / IA) + Surpreenda-me */}
+          <div className="flex h-[42px] sm:h-[46px] shrink-0 items-center gap-1 ml-2 sm:ml-0">
+            <div className="flex h-full items-center rounded-[11px] sm:rounded-[13px] border border-bp-muted/30 bg-bp-nav/80 p-0.5 sm:p-1">
+              <button
+                type="button"
+                onClick={() => alterarModo('nativa')}
+                title="Busca Rápida e Direta (estilo Steam)"
+                className={`flex h-full items-center gap-1 sm:gap-1.5 rounded-[8px] sm:rounded-[9px] px-2 sm:px-2.5 font-head text-[11px] font-bold transition-all duration-150 active:scale-95 ${
+                  modo === 'nativa'
+                    ? 'bg-bp-primary text-bp-neutral shadow-sm'
+                    : 'text-bp-muted hover:text-bp-primary'
+                }`}
+              >
+                <Search className="size-3.5" /> {t.nav.nativa}
+              </button>
+              <button
+                type="button"
+                onClick={() => alterarModo('ia')}
+                title="Busca Avançada de Franquias e Sequências com IA"
+                className={`flex h-full items-center gap-1 sm:gap-1.5 rounded-[8px] sm:rounded-[9px] px-2 sm:px-2.5 font-head text-[11px] font-bold transition-all duration-150 active:scale-95 ${
+                  modo === 'ia'
+                    ? 'bg-bp-primary text-bp-neutral shadow-sm'
+                    : 'text-bp-muted hover:text-bp-primary'
+                }`}
+              >
+                <Bot className="size-3.5" /> {t.nav.ia}
+              </button>
+            </div>
+
             <button
               type="button"
-              onClick={() => alterarModo('nativa')}
-              title="Busca Rápida e Direta (estilo Steam)"
-              className={`flex h-full items-center gap-1 sm:gap-1.5 rounded-[8px] sm:rounded-[9px] px-2 sm:px-2.5 font-head text-[11px] font-bold transition-all duration-150 active:scale-95 ${
-                modo === 'nativa'
-                  ? 'bg-bp-primary text-bp-neutral shadow-sm'
-                  : 'text-bp-muted hover:text-bp-primary'
-              }`}
+              onClick={surpreendaMe}
+              disabled={sorteando}
+              title={t.nav.surpreendaMe}
+              aria-label={t.nav.surpreendaMe}
+              className="flex h-full shrink-0 cursor-pointer items-center gap-1.5 rounded-[11px] sm:rounded-[13px] border border-bp-muted/30 bg-bp-nav/80 px-2.5 font-head text-[11px] font-bold text-bp-primary transition hover:border-bp-primary hover:bg-bp-primary hover:text-bp-neutral active:scale-95 disabled:cursor-wait disabled:opacity-60"
             >
-              <Search className="size-3.5" /> {t.nav.nativa}
-            </button>
-            <button
-              type="button"
-              onClick={() => alterarModo('ia')}
-              title="Busca Avançada de Franquias e Sequências com IA"
-              className={`flex h-full items-center gap-1 sm:gap-1.5 rounded-[8px] sm:rounded-[9px] px-2 sm:px-2.5 font-head text-[11px] font-bold transition-all duration-150 active:scale-95 ${
-                modo === 'ia'
-                  ? 'bg-bp-primary text-bp-neutral shadow-sm'
-                  : 'text-bp-muted hover:text-bp-primary'
-              }`}
-            >
-              <Bot className="size-3.5" /> {t.nav.ia}
+              <Dices className="size-3.5 shrink-0" />
+              <span className="hidden lg:inline">{t.nav.surpreendaMe}</span>
             </button>
           </div>
         </form>

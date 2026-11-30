@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase.ts/server";
 import { supabase as supabaseAdmin } from "@/lib/supabase.ts";
+import { obterOriginPublico } from "@/lib/util.ts";
 
 /**
  * Endpoint para cadastro de nova conta por e-mail e senha (POST /api/v1/auth/register - RF02).
@@ -35,13 +36,14 @@ export async function POST(request: Request) {
   }
 
   
-  const supabase = await createClient();
+  const origin = obterOriginPublico(request);
+  const supabase = await createClient("implicit");
   const { data, error } = await supabase.auth.signUp({
     email,
     password: senha,
     options: {
       data: { nome_usuario: nomeUsuario },
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin}/api/v1/auth/confirm`,
+      emailRedirectTo: `${origin}/api/v1/auth/confirm`,
     },
   });
   

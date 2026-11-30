@@ -12,7 +12,7 @@ export type Promo = {
 export const STORES = ['Nuuvem', 'GOG', 'EA Store', 'Epic Games Store', 'Steam']
 export const PRICE_FILTERS = [5, 25, 50, 150]
 export const CUT_FILTERS = [90, 75, 50, 25]
-export const PER_PAGE = 12
+export const PER_PAGE = 24
 
 const ORIGINALS = [30, 60, 100, 150, 200]
 const DISCOUNTS = [25, 50, 75, 80, 90]

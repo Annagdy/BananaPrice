@@ -30,13 +30,20 @@ export default function CompletarCadastroPage() {
 
     try {
       // 1. Atualiza e-mail, senha e marca cadastro_completo nos metadados do Auth
-      const { data, error } = await supabase.auth.updateUser({
-        email: email,
-        password: senha,
-        data: {
-          cadastro_completo: true,
+      const siteUrl =
+        process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '') || window.location.origin
+      const { data, error } = await supabase.auth.updateUser(
+        {
+          email: email,
+          password: senha,
+          data: {
+            cadastro_completo: true,
+          },
         },
-      })
+        {
+          emailRedirectTo: `${siteUrl}/api/v1/auth/confirm`,
+        }
+      )
 
       if (error) throw error
 

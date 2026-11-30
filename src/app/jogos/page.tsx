@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, Suspense } from 'react'
+import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import type { ReactNode } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -294,6 +294,14 @@ function Grupo({
   )
 }
 
+const CHAVE_ESTADO_JOGOS = 'bp_jogos_estado_v1'
+
+function lerNumeroParam(v: string | null): number | null {
+  if (!v) return null
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
+}
+
 function ConteudoJogos() {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -306,14 +314,23 @@ function ConteudoJogos() {
   const [carregandoBusca, setCarregandoBusca] = useState(false)
   const [erroBusca, setErroBusca] = useState<string | null>(null)
 
-  const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>('TODOS')
-  const [precoMax, setPrecoMax] = useState<number | null>(null)
-  const [corteMin, setCorteMin] = useState<number | null>(null)
-  const [lojas, setLojas] = useState<string[]>([])
-  const [pagina, setPagina] = useState(1)
+  const [filtroStatus, setFiltroStatus] = useState<FiltroStatus>(() => {
+    const s = searchParams.get('status')
+    return s === 'GRATIS' || s === 'INDISPONIVEL' ? s : 'TODOS'
+  })
+  const [precoMax, setPrecoMax] = useState<number | null>(() => lerNumeroParam(searchParams.get('price')))
+  const [corteMin, setCorteMin] = useState<number | null>(() => lerNumeroParam(searchParams.get('discount')))
+  const [lojas, setLojas] = useState<string[]>(() => {
+    const st = searchParams.get('store')
+    return st ? st.split(',').map((s) => s.trim()).filter(Boolean) : []
+  })
+  const [pagina, setPagina] = useState<number>(() => {
+    const p = lerNumeroParam(searchParams.get('page'))
+    return p && p >= 1 ? Math.floor(p) : 1
+  })
 
   const [adulto, setAdulto] = useState(false)
-  const [incluirHardware, setIncluirHardware] = useState(false)
+  const [incluirHardware, setIncluirHardware] = useState(() => searchParams.get('hardware') === '1')
   const [filtrosMobileAbertos, setFiltrosMobileAbertos] = useState(false)
 
   const [jogos, setJogos] = useState<any[]>([])
@@ -323,6 +340,61 @@ function ConteudoJogos() {
 
   const totalPaginas = Math.max(1, Math.ceil(total / PER_PAGE))
   const atual = Math.min(pagina, totalPaginas)
+
+  const scrollPendenteRef = useRef<number | null>(null)
+  const pulouFetchInicialRef = useRef(false)
+
+  const chaveConsulta = useMemo(() => {
+    return JSON.stringify({
+      termoNaUrl,
+      modoNaUrl,
+      filtroStatus,
+      precoMax,
+      corteMin,
+      lojas,
+      adulto,
+      incluirHardware,
+      pagina,
+    })
+  }, [termoNaUrl, modoNaUrl, filtroStatus, precoMax, corteMin, lojas, adulto, incluirHardware, pagina])
+
+  const temFiltroAtivo =
+    filtroStatus !== 'TODOS' ||
+    precoMax !== null ||
+    corteMin !== null ||
+    lojas.length > 0 ||
+    incluirHardware ||
+    adulto
+
+  const limparFiltros = () => {
+    setFiltroStatus('TODOS')
+    setPrecoMax(null)
+    setCorteMin(null)
+    setLojas([])
+    setIncluirHardware(false)
+    if (adulto) {
+      definirAdultoNoNavegador(false)
+      setAdulto(false)
+    }
+    setPagina(1)
+  }
+
+  const salvarEstadoParaVolta = () => {
+    try {
+      sessionStorage.setItem(
+        CHAVE_ESTADO_JOGOS,
+        JSON.stringify({
+          chaveConsulta,
+          jogos,
+          total,
+          pagina,
+          scrollY: window.scrollY,
+        })
+      )
+    } catch {
+      // ignora em ambiente restrito
+    }
+  }
 
   // Resultado da busca com os filtros do painel aplicados.
   // Com filtro de desconto ou preço ativo, as melhores ofertas vêm primeiro:
@@ -372,8 +444,69 @@ function ConteudoJogos() {
   }
 
   useEffect(() => {
-    setAdulto(adultoAtivoNoNavegador())
+    const adultoSalvo = adultoAtivoNoNavegador()
+    setAdulto(adultoSalvo)
+
+    try {
+      const bruto = sessionStorage.getItem(CHAVE_ESTADO_JOGOS)
+      if (!bruto) return
+      const salvo = JSON.parse(bruto)
+      const chaveAtual = JSON.stringify({
+        termoNaUrl,
+        modoNaUrl,
+        filtroStatus,
+        precoMax,
+        corteMin,
+        lojas,
+        adulto: adultoSalvo,
+        incluirHardware,
+        pagina,
+      })
+      if (salvo?.chaveConsulta === chaveAtual && Array.isArray(salvo?.jogos) && salvo.jogos.length > 0 && !termoNaUrl) {
+        pulouFetchInicialRef.current = true
+        setJogos(salvo.jogos)
+        setTotal(Number(salvo.total ?? salvo.jogos.length))
+        setPagina(Number(salvo.pagina ?? 1))
+        setCarregando(false)
+        if (typeof salvo.scrollY === 'number') {
+          scrollPendenteRef.current = salvo.scrollY
+        }
+      }
+      sessionStorage.removeItem(CHAVE_ESTADO_JOGOS)
+    } catch {
+      // ignora
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Restaura posição de rolagem após voltar da página de um jogo
+  useEffect(() => {
+    if (scrollPendenteRef.current === null || carregando || carregandoBusca) return
+    const y = scrollPendenteRef.current
+    scrollPendenteRef.current = null
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: y, behavior: 'auto' })
+    })
+  }, [carregando, carregandoBusca, jogos.length, resultadoBusca.length])
+
+  // Mantém os filtros sincronizados na URL para preservar ao voltar
+  useEffect(() => {
+    const params = new URLSearchParams()
+    if (termoNaUrl) params.set('search', termoNaUrl)
+    if (termoNaUrl || modoNaUrl !== 'nativa') params.set('modo', modoNaUrl)
+    if (filtroStatus !== 'TODOS') params.set('status', filtroStatus)
+    if (precoMax !== null) params.set('price', String(precoMax))
+    if (corteMin !== null) params.set('discount', String(corteMin))
+    if (lojas.length > 0) params.set('store', lojas.join(','))
+    if (incluirHardware) params.set('hardware', '1')
+    if (!termoNaUrl && pagina > 1) params.set('page', String(pagina))
+
+    const qs = params.toString()
+    const destino = qs ? `/jogos?${qs}` : '/jogos'
+    if (`${window.location.pathname}${window.location.search}` !== destino) {
+      router.replace(destino, { scroll: false })
+    }
+  }, [termoNaUrl, modoNaUrl, filtroStatus, precoMax, corteMin, lojas, incluirHardware, pagina, router])
 
   // Busca por termo (os filtros do painel são aplicados depois, sobre o resultado)
   useEffect(() => {
@@ -427,6 +560,11 @@ function ConteudoJogos() {
   // Busca do catálogo padrão paginado
   useEffect(() => {
     if (termoNaUrl) return
+
+    if (pulouFetchInicialRef.current) {
+      pulouFetchInicialRef.current = false
+      return
+    }
 
     const controller = new AbortController()
     const params = new URLSearchParams({
@@ -482,7 +620,6 @@ function ConteudoJogos() {
     <div className="flex min-h-screen flex-col bg-bp-bg overflow-x-hidden">
       <header className="sticky top-0 z-50 w-full shrink-0">
         <Nav
-          logado
           valorBusca={termoNaUrl}
           modoInicial={modoNaUrl}
           onSearch={executarBusca}
@@ -606,6 +743,16 @@ function ConteudoJogos() {
                   }}
                 />
               </Grupo>
+
+              {temFiltroAtivo && (
+                <button
+                  type="button"
+                  onClick={limparFiltros}
+                  className="mt-1 w-full cursor-pointer rounded-full border border-bp-primary/60 bg-bp-neutral px-4 py-2 font-head text-xs font-bold text-bp-primary transition hover:bg-bp-primary hover:text-bp-neutral active:scale-95"
+                >
+                  {t.jogos.limparFiltros}
+                </button>
+              )}
             </aside>
 
             {/* Palmeira Grande: alinhada exatamente à beirada esquerda e colada na linha do Footer */}
@@ -647,11 +794,12 @@ function ConteudoJogos() {
                   {t.jogos.nenhumFiltro}
                 </p>
               ) : (
-                <ul className="grid w-full list-none auto-rows-fr grid-cols-2 gap-2 sm:gap-[13px] md:grid-cols-2 lg:grid-cols-3">
+                <ul className="grid w-full list-none auto-rows-fr grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                   {resultadoFiltrado.map((jogo, index) => (
                     <li key={`${jogo.id_jogo ?? jogo.id ?? 'busca'}-${index}`} className="h-full">
                       <Link
                         href={`/jogos/${jogo.id_jogo ?? jogo.id}`}
+                        onClick={salvarEstadoParaVolta}
                         className="block h-full transition hover:brightness-110 active:scale-95"
                       >
                         <GameCard game={paraCard(jogo)} />
@@ -671,11 +819,12 @@ function ConteudoJogos() {
                 {t.jogos.nenhumaOfertaFiltro}
               </p>
             ) : (
-              <ul className="grid w-full list-none auto-rows-fr grid-cols-2 gap-2 sm:gap-[13px] md:grid-cols-2 lg:grid-cols-3">
+              <ul className="grid w-full list-none auto-rows-fr grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                 {jogos.map((j, index) => (
                   <li key={`${j.id ?? j.id_jogo ?? 'catalogo'}-${index}`} className="h-full">
                     <Link
                       href={`/jogos/${j.id ?? j.id_jogo}`}
+                      onClick={salvarEstadoParaVolta}
                       className="block h-full transition hover:brightness-110 active:scale-95"
                     >
                       <GameCard game={paraCard(j)} />
@@ -692,7 +841,10 @@ function ConteudoJogos() {
               >
                 <button
                   type="button"
-                  onClick={() => setPagina(atual - 1)}
+                  onClick={() => {
+                    setPagina(atual - 1)
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
                   disabled={atual === 1}
                   aria-label={t.jogos.paginaAnterior}
                   className="h-[49px] w-9 cursor-pointer bg-bp-primary transition hover:brightness-110 active:scale-95 disabled:cursor-default disabled:opacity-40 [clip-path:polygon(100%_0,100%_100%,0_50%)]"
@@ -704,7 +856,10 @@ function ConteudoJogos() {
 
                 <button
                   type="button"
-                  onClick={() => setPagina(atual + 1)}
+                  onClick={() => {
+                    setPagina(atual + 1)
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
                   disabled={atual === totalPaginas}
                   aria-label={t.jogos.proximaPagina}
                   className="h-[49px] w-9 cursor-pointer bg-bp-primary transition hover:brightness-110 active:scale-95 disabled:cursor-default disabled:opacity-40 [clip-path:polygon(0_0,100%_50%,0_100%)]"

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase.ts/server";
 import { supabase as supabaseAdmin } from "@/lib/supabase.ts";
+import { obterOriginPublico } from "@/lib/util.ts";
 
 /**
  * Endpoint para obter os dados do perfil, preferências e vínculo Steam do usuário (GET /api/v1/conta).
@@ -60,8 +61,7 @@ export async function GET() {
  *   | Status 200 `{ ok, aviso }` or validation and conflict errors (400, 401, 404, 409).
  */
 export async function PATCH(request: Request) {
-  const { origin } = new URL(request.url);
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? origin;
+  const site = obterOriginPublico(request);
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

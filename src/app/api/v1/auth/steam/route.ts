@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { montarUrlLoginSteam } from "@/lib/steam.ts";
+import { obterOriginPublico } from "@/lib/util.ts";
 
 /**
  * Endpoint de início de autenticação via Steam OpenID 2.0 (GET /api/v1/auth/steam - RF04).
@@ -13,6 +14,6 @@ import { montarUrlLoginSteam } from "@/lib/steam.ts";
  *   | HTTP 307 redirect to the Steam Community authentication screen.
  */
 export async function GET(request: Request) {
-  const site = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(request.url).origin;
+  const site = obterOriginPublico(request);
   return NextResponse.redirect(montarUrlLoginSteam(site));
 }

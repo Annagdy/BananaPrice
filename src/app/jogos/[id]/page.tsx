@@ -77,7 +77,7 @@ async function ConteudoJogo({ id }: { id: string }) {
   const dlcs = dados.dlcs ?? []
 
   const itadId = jogo.itadId ?? jogo.itad_id
-  const capaFinal = capa ?? (itadId ? (urlCapaItad(String(itadId)) as string) : null) ?? capaExemplo
+  const capaFinal = capa ?? (itadId ? (urlCapaItad(String(itadId), 'banner600') as string) : null) ?? capaExemplo
 
   const historicoPrecos = (historico?.series ?? [])
     .flatMap((serie: { loja: string | null; pontos: Array<{ data: string; valor: number }> }) =>
@@ -107,7 +107,7 @@ export default async function JogoPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="flex min-h-screen flex-col bg-bp-bg">
-      <Nav logado />
+      <Nav />
       <div className="h-[5px]" style={{ background: tema.divisor }} />
 
       <Suspense

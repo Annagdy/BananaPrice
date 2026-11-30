@@ -21,6 +21,7 @@ export type Dicionario = {
     loginCadastrar: string
     novas: string
     idioma: string
+    surpreendaMe: string
   }
   hero: {
     titulo: string
@@ -67,6 +68,9 @@ export type Dicionario = {
     paginaDe: (atual: number, total: number) => string
     paginaAnterior: string
     proximaPagina: string
+    mostrarMais: string
+    carregandoMais: string
+    limparFiltros: string
   }
   jogoDetalhe: {
     ondeComprar: string
@@ -289,6 +293,7 @@ export const dicionarios: Record<Idioma, Dicionario> = {
       loginCadastrar: 'Login / Cadastrar',
       novas: 'novas',
       idioma: 'Idioma',
+      surpreendaMe: 'Surpreenda-me',
     },
     hero: {
       titulo: 'BananaPrice: O seu radar de games a preço de banana!',
@@ -335,6 +340,9 @@ export const dicionarios: Record<Idioma, Dicionario> = {
       paginaDe: (atual, total) => `Página ${atual} de ${total}`,
       paginaAnterior: 'Página anterior',
       proximaPagina: 'Próxima página',
+      mostrarMais: 'Mostrar mais',
+      carregandoMais: 'Carregando...',
+      limparFiltros: 'Limpar filtros',
     },
     jogoDetalhe: {
       ondeComprar: 'Onde comprar',
@@ -572,6 +580,7 @@ export const dicionarios: Record<Idioma, Dicionario> = {
       loginCadastrar: 'Login / Register',
       novas: 'new',
       idioma: 'Language',
+      surpreendaMe: 'Surprise me',
     },
     hero: {
       titulo: 'BananaPrice: Your top game radar at banana prices!',
@@ -618,6 +627,9 @@ export const dicionarios: Record<Idioma, Dicionario> = {
       paginaDe: (atual, total) => `Page ${atual} of ${total}`,
       paginaAnterior: 'Previous page',
       proximaPagina: 'Next page',
+      mostrarMais: 'Show more',
+      carregandoMais: 'Loading...',
+      limparFiltros: 'Clear filters',
     },
     jogoDetalhe: {
       ondeComprar: 'Where to buy',

@@ -40,22 +40,27 @@ export default function GameCard({ game, variant = 'default' }: GameCardProps) {
 
   return (
     <article
-      className={`relative flex h-full flex-col rounded-[13px] bg-bp-neutral transition-transform duration-150 ${
+      className={`relative flex h-full flex-col rounded-[12px] bg-bp-neutral transition-transform duration-150 ${
         wide
           ? 'max-w-[586px] flex-1 px-3 pb-3.5 pt-2 sm:px-[17px] sm:pb-5 sm:pt-[11px]'
-          : 'p-2.5 sm:px-4 sm:pb-4 sm:pt-[11px]'
+          : 'p-2 sm:p-2.5'
       }`}
     >
       <div
-        className={`relative shrink-0 overflow-hidden rounded-[8px] sm:rounded-[10px] bg-[#111] ${
-          wide ? 'aspect-[554/201]' : 'aspect-[253/214]'
+        className={`relative shrink-0 overflow-hidden rounded-[8px] bg-[#111] ${
+          wide ? 'aspect-[554/201]' : 'aspect-[16/10]'
         }`}
       >
         <Image
           src={src}
           alt={game.name}
           fill
-          sizes="(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 283px"
+          quality={85}
+          sizes={
+            wide
+              ? '(max-width: 640px) 95vw, 580px'
+              : '(max-width: 640px) 48vw, (max-width: 1024px) 25vw, 18vw'
+          }
           className="object-cover"
           unoptimized={capaRemota}
           onError={() => setFalhou(true)}
@@ -63,29 +68,29 @@ export default function GameCard({ game, variant = 'default' }: GameCardProps) {
 
         {/* Badge de Promoção 100% OFF (Giveaway) */}
         {isPromo100 ? (
-          <span className="absolute bottom-0 right-0 bg-red-600 py-1 pl-4 pr-2 font-head text-sm font-extrabold text-white [clip-path:polygon(20%_0,100%_0,100%_100%,0_100%)] sm:py-2.5 sm:pl-7 sm:pr-3.5 sm:text-xl">
+          <span className="absolute bottom-0 right-0 bg-red-600 py-0.5 pl-3 pr-1.5 font-head text-[11px] font-extrabold text-white [clip-path:polygon(20%_0,100%_0,100%_100%,0_100%)] sm:py-1 sm:pl-4 sm:pr-2 sm:text-xs">
             -100%
           </span>
         ) : isGratis ? (
           /* Badge de Grátis Permanente (Free to Play) */
-          <span className="absolute bottom-0 right-0 bg-green-500 py-1 pl-3.5 pr-2 font-head text-[10px] font-black text-black tracking-wider [clip-path:polygon(20%_0,100%_0,100%_100%,0_100%)] sm:py-2 sm:pl-6 sm:pr-3 sm:text-xs">
+          <span className="absolute bottom-0 right-0 bg-green-500 py-0.5 pl-3 pr-1.5 font-head text-[10px] font-black tracking-wider text-black [clip-path:polygon(20%_0,100%_0,100%_100%,0_100%)] sm:py-1 sm:pl-4 sm:pr-2 sm:text-[11px]">
             {t.card.gratis}
           </span>
         ) : temDesconto ? (
           /* Badge de Desconto Padrão (para jogos pagos) */
-          <span className="absolute bottom-0 right-0 bg-bp-primary py-1 pl-4 pr-2 font-head text-xs font-extrabold text-bp-neutral [clip-path:polygon(20%_0,100%_0,100%_100%,0_100%)] sm:py-2.5 sm:pl-7 sm:pr-3.5 sm:text-xl">
+          <span className="absolute bottom-0 right-0 bg-bp-primary py-0.5 pl-3 pr-1.5 font-head text-[11px] font-extrabold text-bp-neutral [clip-path:polygon(20%_0,100%_0,100%_100%,0_100%)] sm:py-1 sm:pl-4 sm:pr-2 sm:text-xs">
             -{game.discount}%
           </span>
         ) : null}
       </div>
 
-      <h3 className="mt-2.5 sm:mt-[18px] line-clamp-2 min-h-8 sm:min-h-10 font-head text-xs sm:text-base font-extrabold leading-tight sm:leading-5 text-bp-muted">
+      <h3 className="mt-2 line-clamp-2 min-h-[2.25rem] font-head text-xs font-extrabold leading-snug text-bp-muted sm:text-[13px]">
         {game.name}
       </h3>
 
-      <div className="mt-1.5 sm:mt-2.5 flex items-center gap-1.5 sm:gap-2.5 text-xs sm:text-sm text-bp-muted">
+      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-bp-muted">
         <i
-          className={`size-2 sm:size-[11px] shrink-0 rounded-full ${
+          className={`size-2 shrink-0 rounded-full ${
             isIndisponivel
               ? 'bg-gray-500'
               : isGratis
@@ -93,37 +98,37 @@ export default function GameCard({ game, variant = 'default' }: GameCardProps) {
                 : 'bg-bp-primary'
           }`}
         />
-        <span className="min-w-0 truncate text-[11px] sm:text-sm">
+        <span className="min-w-0 truncate text-[11px]">
           {isIndisponivel ? t.card.semOferta : game.store || t.card.lojaParceira}
         </span>
       </div>
 
       {/* Renderização dos Valores e Preços */}
-      <div className="mt-auto pt-2 sm:pt-3.5">
+      <div className="mt-auto pt-1.5">
         {!isIndisponivel && game.price! > 0 ? (
           <>
             {game.originalPrice && game.originalPrice > game.price! && (
-              <div className="text-[9px] sm:text-[10px] text-bp-muted/[.58] line-through">
+              <div className="text-[9px] text-bp-muted/[.58] line-through">
                 {formatarMoeda(game.originalPrice)}
               </div>
             )}
-            <div className="mt-0.5 font-head text-xs sm:text-sm font-extrabold text-bp-primary">
+            <div className="mt-0.5 font-head text-xs font-extrabold text-bp-primary sm:text-sm">
               {formatarMoeda(game.price)}
             </div>
           </>
         ) : isGratis ? (
           <>
             {game.originalPrice && game.originalPrice > 0 && (
-              <div className="text-[9px] sm:text-[10px] text-bp-muted/[.58] line-through">
+              <div className="text-[9px] text-bp-muted/[.58] line-through">
                 {formatarMoeda(game.originalPrice)}
               </div>
             )}
-            <div className="mt-0.5 font-head text-xs sm:text-base font-extrabold text-green-400 tracking-wide">
+            <div className="mt-0.5 font-head text-xs font-extrabold tracking-wide text-green-400 sm:text-sm">
               {t.card.gratis}
             </div>
           </>
         ) : (
-          <div className="mt-0.5 font-head text-[10px] sm:text-xs font-semibold text-bp-muted/60 uppercase">
+          <div className="mt-0.5 font-head text-[10px] font-semibold uppercase text-bp-muted/60">
             {t.card.indisponivel}
           </div>
         )}

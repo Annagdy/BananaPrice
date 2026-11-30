@@ -72,6 +72,8 @@ export default function ContaPage() {
     } else if (params.get('steam') === 'conectado' || params.get('sucesso') === 'steam') {
       setSteamConectada(true)
       setAviso('Conta Steam conectada com sucesso!')
+    } else if (params.get('email') === 'confirmado') {
+      setAviso('E-mail confirmado com sucesso!')
     }
   }, [router])
 

@@ -10,13 +10,14 @@ import { cookies } from "next/headers";
  *
  * @returns Instância assíncrona do cliente Supabase para ambiente Server. | Async Supabase client instance for the Server environment.
  */
-export async function createClient() {
+export async function createClient(flowType: "pkce" | "implicit" = "pkce") {
   const cookieStore = await cookies(); // Next 15+. No Next 14, remova o await
 
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      auth: { flowType },
       cookies: {
         getAll: () => cookieStore.getAll(),
         setAll(cookiesToSet) {
