@@ -58,6 +58,7 @@ export default function NotificacoesPage() {
   const [carregando, setCarregando] = useState<boolean>(true)
   const [erro, setErro] = useState<string | null>(null)
   const [aba, setAba] = useState<'todas' | 'naoLidas'>('todas')
+  const notificarNav = () => window.dispatchEvent(new Event('bp:notificacoes-atualizadas'))
 
   const formatarTempo = (dataIso: string): string => {
     try {
