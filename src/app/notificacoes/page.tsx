@@ -51,6 +51,8 @@ function formatarTempoRelativo(dataIso: string): string {
   }
 }
 
+const POR_PAGINA = 10
+
 export default function NotificacoesPage() {
   const { t, idioma, formatarMoeda } = useIdioma()
   const tp = t.notificacoesPagina
@@ -58,6 +60,7 @@ export default function NotificacoesPage() {
   const [carregando, setCarregando] = useState<boolean>(true)
   const [erro, setErro] = useState<string | null>(null)
   const [aba, setAba] = useState<'todas' | 'naoLidas'>('todas')
+  const [pagina, setPagina] = useState(1)
   const notificarNav = () => window.dispatchEvent(new Event('bp:notificacoes-atualizadas'))
 
   const formatarTempo = (dataIso: string): string => {
@@ -105,18 +108,23 @@ export default function NotificacoesPage() {
   }
 
   const traduzirDescricao = (n: Notificacao): string => {
-    if (n.preco != null) {
-      return tp.cardDisponivelPor(formatarMoeda(n.preco), n.loja)
-    }
+    const loja = n.loja?.trim() || null
+    let textoBase = n.descricao
 
-    if (idioma === 'en-US') {
+    if (n.preco != null) {
+      textoBase = tp.cardDisponivelPor(formatarMoeda(n.preco), null).replace(/\.$/, '')
+    } else if (idioma === 'en-US') {
       const match = n.descricao.match(/^O jogo (.+) da sua Lista de Desejos recebeu novidades!/i)
       if (match) {
-        return tp.cardJogoNovidades(match[1])
+        textoBase = tp.cardJogoNovidades(match[1])
       }
     }
 
-    return n.descricao
+    if (loja && !textoBase.toLowerCase().includes(loja.toLowerCase())) {
+      return `${textoBase} - ${loja}`
+    }
+
+    return textoBase
   }
 
   const carregarNotificacoes = useCallback((mostrarCarregando = false) => {
@@ -209,6 +217,20 @@ export default function NotificacoesPage() {
 
   const naoLidasCount = itens.filter((n) => !n.lida).length
   const listaVisivel = aba === 'naoLidas' ? itens.filter((n) => !n.lida) : itens
+  const totalPaginas = Math.max(1, Math.ceil(listaVisivel.length / POR_PAGINA))
+  const paginaAtual = Math.min(pagina, totalPaginas)
+  const visiveisPaginados = listaVisivel.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA)
+  const irPara = (p: number) => {
+    setPagina(Math.min(Math.max(p, 1), totalPaginas))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  // Gera páginas para exibir de forma responsiva sem vazar números na tela (padrão da Lista de Desejos)
+  const paginasExibidas = (() => {
+    if (totalPaginas <= 7) return Array.from({ length: totalPaginas }, (_, i) => i + 1)
+    const set = new Set<number>([1, totalPaginas, paginaAtual, paginaAtual - 1, paginaAtual + 1])
+    return Array.from(set).filter((p) => p >= 1 && p <= totalPaginas).sort((a, b) => a - b)
+  })()
 
   return (
     <div className="flex min-h-screen flex-col bg-bp-bg">
@@ -266,7 +288,10 @@ export default function NotificacoesPage() {
         <div className="flex items-center gap-4 px-[55px] pt-2 max-[640px]:px-4">
           <button
             type="button"
-            onClick={() => setAba('todas')}
+            onClick={() => {
+              setAba('todas')
+              setPagina(1)
+            }}
             className={`cursor-pointer border-b-2 pb-2 text-sm font-bold transition ${
               aba === 'todas'
                 ? 'border-bp-primary text-bp-primary'
@@ -277,7 +302,10 @@ export default function NotificacoesPage() {
           </button>
           <button
             type="button"
-            onClick={() => setAba('naoLidas')}
+            onClick={() => {
+              setAba('naoLidas')
+              setPagina(1)
+            }}
             className={`cursor-pointer border-b-2 pb-2 text-sm font-bold transition ${
               aba === 'naoLidas'
                 ? 'border-bp-primary text-bp-primary'
@@ -321,8 +349,9 @@ export default function NotificacoesPage() {
               </Link>
             </div>
           ) : (
-            <ul className="flex list-none flex-col gap-5">
-              {listaVisivel.map((n) => (
+            <>
+              <ul className="flex list-none flex-col gap-5">
+                {visiveisPaginados.map((n) => (
                 <li
                   key={n.id}
                   onClick={() => !n.lida && marcarComoLida(n.id)}
@@ -408,7 +437,49 @@ export default function NotificacoesPage() {
                   </div>
                 </li>
               ))}
-            </ul>
+              </ul>
+
+              {!carregando && listaVisivel.length > POR_PAGINA && (
+                <div className="mt-6 flex justify-center">
+                  <nav aria-label="Paginação" className="flex max-w-full flex-wrap items-center justify-center gap-2 rounded-xl bg-bp-nav px-3 py-1.5 shadow-sm">
+                    <button
+                      type="button"
+                      onClick={() => irPara(paginaAtual - 1)}
+                      disabled={paginaAtual === 1}
+                      aria-label="Página anterior"
+                      className="h-5 w-2 cursor-pointer bg-bp-primary [clip-path:polygon(100%_0,100%_100%,0_50%)] disabled:cursor-default disabled:opacity-40"
+                    />
+                    {paginasExibidas.map((p, idx) => {
+                      const anterior = paginasExibidas[idx - 1]
+                      const temSalto = anterior !== undefined && p - anterior > 1
+                      return (
+                        <span key={p} className="flex items-center gap-2">
+                          {temSalto && <span className="text-xs text-bp-muted/50">...</span>}
+                          <button
+                            type="button"
+                            onClick={() => irPara(p)}
+                            aria-label={`Página ${p}`}
+                            aria-current={p === paginaAtual ? 'page' : undefined}
+                            className={`grid size-6 cursor-pointer place-items-center rounded-full font-head text-xs font-extrabold ${
+                              p === paginaAtual ? 'bg-bp-primary text-bp-neutral shadow' : 'text-bp-muted hover:text-bp-primary'
+                            }`}
+                          >
+                            {p}
+                          </button>
+                        </span>
+                      )
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => irPara(paginaAtual + 1)}
+                      disabled={paginaAtual === totalPaginas}
+                      aria-label="Próxima página"
+                      className="h-5 w-2 cursor-pointer bg-bp-primary [clip-path:polygon(0_0,100%_50%,0_100%)] disabled:cursor-default disabled:opacity-40"
+                    />
+                  </nav>
+                </div>
+              )}
+            </>
           )}
         </div>
 
