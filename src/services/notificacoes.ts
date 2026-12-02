@@ -100,7 +100,7 @@ export async function buscarNotificacoesUsuario(idUsuario: number): Promise<{
     )
     .in('id_lista', idsFiltro)
     .order('criado_em', { ascending: false })
-    .limit(50)
+    .limit(200)
 
   if (!buscaCompleta.error && buscaCompleta.data) {
     rawData = buscaCompleta.data
@@ -177,11 +177,38 @@ export async function buscarNotificacoesUsuario(idUsuario: number): Promise<{
     }
   }
 
+  // Fallback de loja: se alguma notificação veio sem `loja` no banco, busca a melhor oferta atual em `preco_jogo`
+  const idsSemLoja = Array.from(
+    new Set(
+      rawData
+        .filter((n: any) => !n.loja && n.id_jogo)
+        .map((n: any) => Number(n.id_jogo))
+    )
+  )
+
+  const mapaLojaFallback = new Map<number, string>()
+  if (idsSemLoja.length > 0) {
+    const { data: ofertas } = await supabaseAdmin
+      .from('preco_jogo')
+      .select('id_jogo, valor_atual, loja ( nome )')
+      .in('id_jogo', idsSemLoja)
+      .not('valor_atual', 'is', null)
+      .order('valor_atual', { ascending: true })
+
+    for (const o of (ofertas ?? []) as any[]) {
+      const idJogo = Number(o.id_jogo)
+      if (mapaLojaFallback.has(idJogo)) continue
+      const nomeLoja = Array.isArray(o.loja) ? o.loja[0]?.nome : o.loja?.nome
+      if (nomeLoja) mapaLojaFallback.set(idJogo, String(nomeLoja))
+    }
+  }
+
   const lista = rawData.map((n: any) => {
     const j = Array.isArray(n.jogo) ? n.jogo[0] : n.jogo
     const tituloJogo = j?.titulo ?? `Jogo #${n.id_jogo}`
     const precoNum = n.preco != null ? Number(n.preco) : null
     const descontoNum = n.desconto != null ? Number(n.desconto) : null
+    const lojaFinal = n.loja ?? mapaLojaFallback.get(Number(n.id_jogo)) ?? null
 
     // Monta título e descrição padrão caso colunas sejam nulas ou ainda não existam no schema
     const tituloFinal =
@@ -193,7 +220,7 @@ export async function buscarNotificacoesUsuario(idUsuario: number): Promise<{
     const descricaoFinal =
       n.mensagem ||
       (precoNum != null
-        ? `Disponível por ${brl(precoNum)}${n.loja ? ` na loja ${n.loja}` : ''}.`
+        ? `Disponível por ${brl(precoNum)}${lojaFinal ? ` na loja ${lojaFinal}` : ''}.`
         : `O jogo ${tituloJogo} da sua Lista de Desejos recebeu novidades!`)
 
     return {
@@ -204,7 +231,7 @@ export async function buscarNotificacoesUsuario(idUsuario: number): Promise<{
       capa: j?.itad_id ? urlCapaItad(j.itad_id) : null,
       preco: precoNum,
       desconto: descontoNum,
-      loja: n.loja ?? null,
+      loja: lojaFinal,
       lida: Boolean(n.lida),
       criadoEm: n.criado_em || new Date().toISOString(),
       url: `/jogos/${n.id_jogo}`,
